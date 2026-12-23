@@ -27,6 +27,21 @@ troca('for line in iter(process.stdout.readline, ""):', "async for line in proce
 troca("                process.wait()\n", "")
 troca("os.kill(", "motor_wasm.kill(", 2)
 troca("st.data_editor(", "motor_wasm.data_editor(", 18)
+# poço injetor: a tela grava INJETOR, o Run só reconhecia INJ, e um modelo com INJ virava MULTIFASICO
+troca('if _sistema == "INJ":', 'if _sistema in ("INJ", "INJETOR"):')
+troca('        widget_select("System Type"', '''        if get_val(["system"]) == "INJ":
+            set_val(["system"], "INJETOR")
+        widget_select("System Type"''')
+# o seletor "Active model" guardava a escolha antiga e desfazia o "Load Demo": um seletor por modelo aberto
+troca('key="active_model_select"', 'key=f"active_model_{_current}"')
+# recusa do simulador aparecia como "Simulation completed!", com os resultados anteriores na tela
+troca("                if process.returncode == 0:\n", '''                _recusa = motor_wasm.recusa(_out_dir)
+                if process.returncode != 0 or _recusa:
+                    st.session_state["simulation_results"] = None
+                if _recusa:
+                    _status_container.error(f"Simulation failed: {_recusa}")
+                elif process.returncode == 0:
+''')
 i = app.index('        if st.button("📂 Open folder", use_container_width=True):')
 fim = '_sp.Popen(["xdg-open", work_dir])\n'
 j = app.index(fim, i) + len(fim)

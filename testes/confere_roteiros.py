@@ -40,7 +40,9 @@ for nome, ref in [(qual, None)] + ([("retomar", "novo")] if qual == "novo" else 
     for p in web.iterdir():
         if p.is_file():
             shutil.copy(p, ref_nat)
-    subprocess.run([str(nativo), "-d", "results_gui", "-i", modelos[0]], cwd=ref_nat, stdout=subprocess.DEVNULL)
+    rn = subprocess.run([str(nativo), "-d", "results_gui", "-i", modelos[0], *(["-s", "INJETOR"] if qual == "injetor" else [])], cwd=ref_nat, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if rn.returncode:
+        print("nativo saiu com", rn.returncode, rn.stdout.decode("utf-8", "replace")[-600:])
 
     def compara(outra):
         difs, so_um = compara_pastas(web / "results_gui", outra / "results_gui")
@@ -48,14 +50,16 @@ for nome, ref in [(qual, None)] + ([("retomar", "novo")] if qual == "novo" else 
 
     com_nativo, com_original = compara(ref_nat), compara(orig)
     # num modelo novo a original grava como texto o número digitado numa tabela vazia, e o resultado dela muda
-    exige = [com_nativo] if qual == "novo" else [com_nativo, com_original]
+    exige = [com_nativo] if qual in ("novo", "injetor") else [com_nativo, com_original]
     log = web / "results_gui" / "simulacao.log"
     texto = log.read_text("utf-8", "replace") if log.exists() else ""
     erro = re.findall(r'"log": "FALHA".*?"causa": "([^"]*)"', texto, re.S)
-    if nome == "injetor":  # a interface 3.10.3 não chama o modo injetor; aqui só se confere que as duas fazem igual
-        print("injetor, recusa do simulador:", erro)
-        erro = []
-    ok = not erro and ta == tb and modelos and not dm and not any(m or s for _, m, s in exige)
+    if nome == "injetor":  # a interface 3.10.3 troca INJ por MULTIFASICO ao abrir o modelo
+        dm = [x for x in dm if not x.startswith(".system")]
+        perfil = com_nativo[0] >= 4
+    else:
+        perfil = ta == tb
+    ok = not erro and ta == "completou" and perfil and modelos and not dm and not any(m or s for _, m, s in exige)
     ruim |= not ok
     print("ok  " if ok else "DIFERE", nome, "| recusa:", erro, "| web:", ta, "| original:", tb, "| modelo:", modelos, dm[:6], "\n     com o nativo:", com_nativo, "\n     com a interface original:", com_original)
 sys.exit(ruim)

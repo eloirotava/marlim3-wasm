@@ -106,3 +106,19 @@ def data_editor(df, **kw):
     saida = st.data_editor(df, **kw)
     _tabelas[chave] = (df, valores(saida))
     return saida
+
+
+def recusa(pasta):
+    """Motivos de recusa no simulacao.log ("" se deu certo): o simulador sai com código 0 mesmo quando recusa."""
+    import json
+
+    try:
+        with open(os.path.join(pasta, "simulacao.log"), encoding="utf-8", errors="replace") as f:
+            r = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    r = r.get("resultadoSimulacao", r)
+    if r.get("status") != "falha":
+        return ""
+    motivos = [f"{x.get('propriedade', '')} {x.get('causa', '')}".strip() for x in r.get("logs", []) if x.get("log") not in ("INFO", "AVISO")]
+    return "\n\n".join(motivos) or "simulacao.log"

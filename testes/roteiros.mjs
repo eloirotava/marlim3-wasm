@@ -44,13 +44,18 @@ const celula = async (p, x, linha, valor) => {
 };
 const tabela = (p) => vis(p.getByTestId('stDataFrame')).first().locator('canvas table').first().evaluate((t) =>
   [...t.querySelectorAll('tbody tr')].map((l) => [...l.querySelectorAll('td')].map((c) => c.textContent).join('|')).join(' / ')).catch(() => '?');
-const carrega = async (p, demo) => { await escolhe(p, /Load a demo/, demo); await botao(p, 'Load Demo'); };
+const carrega = async (p, demo) => {
+  await escolhe(p, /Load a demo/, demo);
+  // com um modelo recém-gravado na pasta, a interface o abre e descarta a escolha: escolhe de novo
+  if (!await vis(p.getByRole('button', { name: 'Load Demo' })).count()) await escolhe(p, /Load a demo/, demo);
+  await botao(p, 'Load Demo');
+};
 const roda = async (p, prazo = 120000) => {
   await vis(p.getByRole('button', { name: '▶ Run' })).click();
   await p.getByText(/Simulation completed!|Simulation failed|Executable not found/).first().waitFor({ timeout: prazo });
   const ok = await p.getByText('Simulation completed!').count();
   await calma(p);
-  return ok ? 'completou' : 'falhou: ' + (await p.getByTestId('stSidebar').innerText()).match(/exit code[^\n]*/)?.[0];
+  return ok ? 'completou' : 'falhou: ' + (await p.getByTestId('stSidebar').innerText()).match(/Simulation failed[^\n]*/)?.[0];
 };
 
 const roteiros = {
@@ -113,9 +118,23 @@ const roteiros = {
     return r;
   },
   async injetor(p, foto) {
+    await p.locator('input[type=file]').first().setInputFiles('testes/injetor.json');
+    await p.getByText(/file\(s\):/).waitFor({ timeout: 30000 }); await calma(p);
+    await aba(p, /Boundary Conditions/); await aba(p, 'Injection Well');
+    await campo(p, 'Flow rate [sm³/d]', 1500); await foto('contorno');
+    await aba(p, /General/); await foto('tipo');
+    const r = await roda(p); await aba(p, /Results/); return r;
+  },
+  // escolher INJETOR na tela, num modelo que não é de injeção, e um modelo vazio: a recusa tem de aparecer
+  async recusa(p, foto) {
+    const vazio = await roda(p); await foto('vazio');
     await carrega(p, 'simplifiedProduction/simplifiedProduction.mr3');
-    await aba(p, /General/); await escolhe(p, /System Type/, 'INJETOR'); await foto('tipo');
-    return roda(p);
+    const bom = await roda(p);
+    await aba(p, /Boundary Conditions/); await celula(p, 0.25, 1, 100);
+    const ruim = await roda(p); await foto('ruim');
+    await aba(p, /Results/);
+    const semVelho = await p.getByText('No simulation results yet').count();
+    return `vazio: ${vazio} | bom: ${bom} | separador incompleto: ${ruim} | ${semVelho ? 'sem' : 'COM'} resultado velho`;
   },
   async upload(p, foto) {
     await p.locator('input[type=file]').first().setInputFiles(['marlim3/demos/MultiESP/MultiESP.mr3', 'marlim3/demos/MultiESP/PVTSIM-MARLIM.tab'].filter(existsSync));
