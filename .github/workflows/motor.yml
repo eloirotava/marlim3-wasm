@@ -1,0 +1,101 @@
+name: motor
+on:
+  push:
+    branches: [main]
+    paths: [upstream.txt, compilar.sh, gera_cabecalhos.py, 'compat/**', 'testes/**', .github/workflows/motor.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: motor-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  EMSCRIPTEN: 7.0.1
+  FLANG_URL: https://github.com/ken-lauer/bmad-wasm-toolchain/releases/download/v0.1.2/bmad-wasm-toolchain-linux-x86_64.tar.zst
+  FLANG_SHA256: 0390bea29c840f4d53803b29f278968dbbfe30b3d036788087c4c9e76f6cfe10
+jobs:
+  nativo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - id: pronto
+        uses: actions/cache@v4
+        with:
+          path: build/Marlim3
+          key: nativo-${{ hashFiles('upstream.txt') }}
+      - if: steps.pronto.outputs.cache-hit != 'true'
+        run: |
+          git init -q marlim3 && cd marlim3
+          git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
+          sudo apt-get install -qq -y gfortran ninja-build >/dev/null
+          cmake -G Ninja -B ../build -DCMAKE_BUILD_TYPE=Release >/dev/null
+          cmake --build ../build 2>&1 | grep -vE 'warning|note' | tail -5
+      - uses: actions/upload-artifact@v4
+        with: {name: nativo, path: build/Marlim3, retention-days: 7}
+
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ferramentas
+          key: ferramentas-${{ env.EMSCRIPTEN }}-${{ env.FLANG_SHA256 }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: ccache-
+      - name: Ferramentas
+        run: |
+          sudo apt-get install -qq -y ninja-build ccache zstd >/dev/null
+          mkdir -p ferramentas && cd ferramentas
+          if [ ! -d bmad-wasm-toolchain ]; then
+            curl -sSfL "$FLANG_URL" -o f.tar.zst
+            echo "$FLANG_SHA256  f.tar.zst" | sha256sum -c
+            tar --zstd -xf f.tar.zst && rm f.tar.zst
+          fi
+          if [ ! -d emsdk ]; then
+            git clone -q --depth 1 https://github.com/emscripten-core/emsdk
+            emsdk/emsdk install $EMSCRIPTEN | tail -1
+            emsdk/emsdk activate $EMSCRIPTEN | tail -1
+          fi
+      - name: Marlim3
+        run: |
+          git init -q marlim3 && cd marlim3
+          git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
+      - name: Compilar
+        run: |
+          source ferramentas/emsdk/emsdk_env.sh 2>/dev/null
+          export EM_COMPILER_WRAPPER=ccache
+          ./compilar.sh
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with: {name: wasm, path: build/site, retention-days: 30}
+
+  comparar:
+    needs: [nativo, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Rodar e comparar
+        run: |
+          git init -q marlim3 && cd marlim3
+          git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
+          cd .. && chmod +x nativo/Marlim3
+          python3 testes/prepara.py 7200
+          set -o pipefail
+          python3 testes/compara.py nativo/Marlim3 wasm/marlim3.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: saida, path: saida, retention-days: 7, if-no-files-found: ignore}
