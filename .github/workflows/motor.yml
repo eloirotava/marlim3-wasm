@@ -2,7 +2,7 @@ name: motor
 on:
   push:
     branches: [main]
-    paths: [upstream.txt, compilar.sh, gera_cabecalhos.py, 'compat/**', 'testes/**', .github/workflows/motor.yml]
+    paths: [upstream.txt, adaptar.py, compilar.sh, gera_cabecalhos.py, 'compat/**', 'testes/**', .github/workflows/motor.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,6 +66,7 @@ jobs:
         run: |
           git init -q marlim3 && cd marlim3
           git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
+          cd .. && python3 adaptar.py marlim3
       - name: Compilar
         run: |
           source ferramentas/emsdk/emsdk_env.sh 2>/dev/null

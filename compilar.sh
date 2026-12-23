@@ -7,10 +7,11 @@ mkdir -p $B/obj $B/mod $B/site
 python3 gera_cabecalhos.py marlim3 $B/gerado
 
 # Módulos do Fortran na ordem de dependência, a mesma do CMakeLists.txt do Marlim3.
+falhou=0
 for m in Constants DebugFacilities Newton PvtSimWAXFileImport PvtSimCTMFileImport VLECalculations \
          BlackOilModels PhaseProperties Obsoletes FlashExtras BlackOilFromCompositional \
          MarlimComposicional ViscosityCalculationModule; do
-  "$FLANG_WASM/build/bin/flang" -O2 -ffp-contract=off -J$B/mod -I$B/mod -c $S/fortran/$m.f90 -o $B/obj/$m.f.o
+  "$FLANG_WASM/build/bin/flang" -O2 -ffp-contract=off -J$B/mod -I$B/mod -c $S/fortran/$m.f90 -o $B/obj/$m.f.o || falhou=1
 done
 echo "Fortran: $(ls $B/obj/*.f.o | wc -l) módulos"
 
@@ -22,7 +23,8 @@ echo "Fortran: $(ls $B/obj/*.f.o | wc -l) módulos"
   echo '  deps = gcc'
   for f in $S/core/*.cpp; do echo "build $B/obj/$(basename $f .cpp).o: cxx $f"; done
 } > $B/build.ninja
-ninja -f $B/build.ninja -k 0
+ninja -f $B/build.ninja -k 0 || falhou=1
+[ $falhou = 0 ] || { echo "Há erros de compilação acima"; exit 1; }
 
 em++ -O2 -fwasm-exceptions $B/obj/*.o "$FLANG_WASM/wasm/lib/libflang_rt.runtime.a" -o $B/site/marlim3.mjs \
   -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,worker,node -sINVOKE_RUN=0 -sEXIT_RUNTIME=1 \
