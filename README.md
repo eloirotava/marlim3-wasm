@@ -9,6 +9,7 @@ Em construção. Este repositório não é do projeto Marlim3 nem é mantido pel
 - `adaptar.py`: os poucos ajustes de declaração que o flang e o clang exigem; nenhum muda a conta.
 - `compilar.sh`: compila o Fortran (flang) e o C++ (Emscripten) para um módulo só, com um núcleo.
 - `compat/`: substituto do `omp.h`.
+- `web/`: a página, que simula num worker e desenha os perfis e as tendências.
 - `testes/`: roda os exemplos do Marlim3 no executável nativo e no wasm e compara os resultados.
 
 Licença: Apache 2.0, a mesma do Marlim3. Copyright do simulador: Petróleo Brasileiro S.A.
