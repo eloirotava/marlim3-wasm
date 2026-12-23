@@ -129,17 +129,41 @@ jobs:
         run: |
           chmod +x nativo/Marlim3
           python3 testes/confere_interface.py nativo/Marlim3 fotos/permanente.zip
-      - name: Roteiros nas duas interfaces
-        run: |
-          porta=8510; pares=
-          for r in novo transiente injetor upload; do
-            mkdir -p "$PWD/originais/$r"
-            TMPDIR="$PWD/originais/$r" MARLIM3_EXEC=$PWD/nativo/Marlim3 MARLIM3_SKIP_EXECUTABLE_RESOLUTION=1 v/bin/streamlit run marlim3/tools/gui/app.py --server.port $porta --server.headless true >/dev/null 2>&1 &
-            pares="$pares $r=http://localhost:$porta/"; porta=$((porta+1))
-          done
-          sleep 8
-          node testes/roteiros.mjs site fotos/roteiros $pares || falhou=1
-          python3 testes/confere_roteiros.py fotos/roteiros originais && [ -z "$falhou" ]
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: fotos, path: fotos, retention-days: 7, if-no-files-found: ignore}
+  roteiros:
+    needs: interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: {roteiro: [novo, tabela, transiente, injetor, upload, celular]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: site, path: site}
+      - uses: actions/download-artifact@v4
+        with: {name: nativo, path: nativo}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Os mesmos cliques nas duas interfaces
+        run: |
+          (cd testes && npm install --silent) &
+          python3 -m venv v && v/bin/pip install -q streamlit==1.57.0 plotly==6.7.0 matplotlib seaborn networkx
+          git init -q marlim3
+          (cd marlim3 && git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD)
+          wait
+          mkdir original && chmod +x nativo/Marlim3
+          TMPDIR=$PWD/original MARLIM3_EXEC=$PWD/nativo/Marlim3 MARLIM3_SKIP_EXECUTABLE_RESOLUTION=1 v/bin/streamlit run marlim3/tools/gui/app.py --server.port 8501 --server.headless true >/dev/null 2>&1 &
+          for i in $(seq 40); do curl -sf localhost:8501/_stcore/health && break; sleep 1; done
+          node testes/roteiros.mjs site fotos ${{ matrix.roteiro }} http://localhost:8501/ || falhou=1
+          case ${{ matrix.roteiro }} in
+            celular) ;;
+            tabela) cat fotos/tabela-web.txt; grep -q '^7 de 7' fotos/tabela-web.txt || falhou=1 ;;
+            *) python3 testes/confere_roteiros.py fotos original ${{ matrix.roteiro }} nativo/Marlim3 || falhou=1 ;;
+          esac
+          [ -z "$falhou" ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'fotos-${{ matrix.roteiro }}', path: fotos, retention-days: 7, if-no-files-found: ignore}

@@ -24,6 +24,27 @@ mount({
 // O editor das tabelas só seria baixado no primeiro clique, e o que se digitasse até lá se perderia.
 for (const f of ['data-grid-overlay-editor-BylJk6rz-BvRHWNvi', 'number-overlay-editor-CQ3u-ilh-BGbttBIy'])
   import(`https://cdn.jsdelivr.net/npm/@stlite/browser@1.8.1/build/${f}.js`);
+// Enter ou Tab logo depois de digitar numa célula, com a tela se redesenhando, confirmava o valor
+// anterior. A tecla espera a tela desocupar (quatro intervalos seguidos sem atraso).
+let digitou = 0, segurando = false;
+addEventListener('input', (e) => { if (e.target.closest?.('#portal')) digitou = performance.now(); }, true);
+addEventListener('keydown', async (e) => {
+  const campo = e.target;
+  if (!e.isTrusted || !['Enter', 'Tab'].includes(e.key) || !campo.closest?.('#portal')) return;
+  if (!segurando && performance.now() - digitou > 1500) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (segurando) return;
+  segurando = true;
+  const { key, code, keyCode, shiftKey } = e, limite = performance.now() + 2000;
+  for (let livres = 0; livres < 4 && performance.now() < limite;) {
+    const t = performance.now();
+    await new Promise((r) => setTimeout(r, 16));
+    livres = performance.now() - t < 26 ? livres + 1 : 0;
+  }
+  segurando = false;
+  if (campo.isConnected) campo.dispatchEvent(new KeyboardEvent('keydown', { key, code, keyCode, shiftKey, bubbles: true, cancelable: true }));
+}, true);
 addEventListener('beforeunload', (e) => e.preventDefault());
 </script>
 </html>

@@ -1,11 +1,10 @@
 // Os mesmos cliques na interface do navegador e na original.
-// uso: node roteiros.mjs SITE SAIDA ROTEIRO=URL_DA_ORIGINAL ...
+// uso: node roteiros.mjs SITE SAIDA ROTEIRO [URL_DA_ORIGINAL]
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { senha, servir } from './servidor.mjs';
-const [site, saida, ...pares] = process.argv.slice(2);
-const originais = Object.fromEntries(pares.map((x) => x.split(/=(.*)/).slice(0, 2)));
+const [site, saida, qual, original] = process.argv.slice(2);
 mkdirSync(saida, { recursive: true });
 const web = 'http://localhost:8126/', servidor = servir(site, 8126);
 const nav = await chromium.launch({ channel: 'chrome' });
@@ -24,9 +23,10 @@ const campo = async (p, rotulo, valor) => {
   await c.fill(String(valor)); await c.press('Tab'); await calma(p);
 };
 const escolhe = async (p, rotulo, opcao) => {
-  await vis(p.getByLabel(rotulo)).first().click();
+  await vis(p.getByRole('combobox', { name: rotulo })).first().click();
   await p.keyboard.type(opcao);
-  await p.getByRole('option', { name: opcao }).first().click();
+  await p.getByRole('option', { name: opcao }).first().waitFor({ timeout: 10000 });
+  await p.keyboard.press('Enter');
   await calma(p);
 };
 const abre = async (p, nome) => { await vis(p.locator('summary')).filter({ hasText: nome }).first().click(); await calma(p); };
@@ -42,6 +42,8 @@ const celula = async (p, x, linha, valor) => {
   await p.keyboard.press('Enter');
   await calma(p);
 };
+const tabela = (p) => vis(p.getByTestId('stDataFrame')).first().locator('canvas table').first().evaluate((t) =>
+  [...t.querySelectorAll('tbody tr')].map((l) => [...l.querySelectorAll('td')].map((c) => c.textContent).join('|')).join(' / ')).catch(() => '?');
 const carrega = async (p, demo) => { await escolhe(p, /Load a demo/, demo); await botao(p, 'Load Demo'); };
 const roda = async (p, prazo = 120000) => {
   await vis(p.getByRole('button', { name: '▶ Run' })).click();
@@ -69,14 +71,37 @@ const roteiros = {
     await foto('dutos');
     await aba(p, /Accessories/); await botao(p, /Add IPR/); await botao(p, '✏️');
     await escolhe(p, /IPR type/, '0 - Linear'); await campo(p, 'Position [m]', 0.1); await foto('ipr'); await botao(p, 'Done');
-    await aba(p, /Boundary Conditions/); await celula(p, 0.25, 0, 0); await celula(p, 0.75, 0, 10); await foto('separador');
-    await aba(p, /General/); await abre(p, /Output Profiles/); await campo(p, /Profile times/, '0');
+    await aba(p, /Boundary Conditions/); await celula(p, 0.25, 0, 0);
+    for (let i = 1; i <= 3; i++) {
+      await celula(p, 0.75, 0, 10);
+      const t = await tabela(p);
+      console.log(`  pressão do separador, tentativa ${i}: ${t}`);
+      if (/10/.test(t)) break;
+    }
+    await foto('separador');
+    await aba(p, /General/); await abre(p, /Output Profiles/); await campo(p, 'Profile times [s] (comma-sep, transient only)', '0');
     for (const v of ['pressure', 'temperature', 'holdup']) {
-      await vis(p.getByLabel(/Profile variables/)).first().click(); await p.keyboard.type(v);
+      await vis(p.getByRole('combobox', { name: /Profile variables/ })).first().click(); await p.keyboard.type(v);
       await p.getByRole('option', { name: v, exact: true }).first().click(); await calma(p);
     }
     await foto('perfis');
     const r = await roda(p); await aba(p, /Results/); return r;
+  },
+  // edições seguidas na mesma tabela, que começa vazia: nenhuma pode se perder
+  async tabela(p, foto) {
+    await aba(p, /Boundary Conditions/);
+    let certas = 0;
+    const passos = [[0.25, 0, 0, '0|'], [0.75, 0, 10, '0|10'], [0.75, 0, 12, '0|12'], [0.75, 0, 14, '0|14'],
+      [0.25, 1, 100, '0|14 / 100|'], [0.75, 1, 20, '0|14 / 100|20'], [0.25, 0, 5, '5|14 / 100|20']];
+    const visto = [];
+    for (const [x, linha, valor, quer] of passos) {
+      await celula(p, x, linha, valor);
+      const t = (await tabela(p)).replaceAll('None', '').replace(/( \/ \|?)+$/, '');
+      if (t === quer) certas++;
+      visto.push(`${valor}: ${t}`);
+    }
+    await foto('tabela');
+    return `${certas} de ${passos.length} edições -> ${visto.join(' ; ')}`;
   },
   async transiente(p, foto) {
     await carrega(p, 'MultiESP/MultiESP.mr3');
@@ -84,6 +109,7 @@ const roteiros = {
     const r = await roda(p, 300000);
     await aba(p, /Results/); await foto('perfil');
     await escolhe(p, /Select result set/, 'productionTrend');
+    await p.getByText('Trends (Time Series)').waitFor({ timeout: 20000 });
     return r;
   },
   async injetor(p, foto) {
@@ -95,7 +121,7 @@ const roteiros = {
     await p.locator('input[type=file]').first().setInputFiles(['marlim3/demos/MultiESP/MultiESP.mr3', 'marlim3/demos/MultiESP/PVTSIM-MARLIM.tab'].filter(existsSync));
     await p.getByText(/file\(s\):/).waitFor({ timeout: 30000 }); await calma(p);
     await aba(p, /Time/);
-    await vis(p.getByText('Transient simulation')).first().click(); await calma(p);
+    await vis(p.getByText('Transient simulation', { exact: true })).first().click(); await calma(p);
     await foto('enviado');
     return roda(p, 200000);
   },
@@ -121,7 +147,7 @@ async function executa(nome, lado, url, f, tela = { viewport: { width: 1440, hei
   } catch (e) { ruins++; console.log(id, 'FALHOU:', String(e).slice(0, 900)); await foto('falha').catch(() => {}); }
   await p.context().close();
 }
-const fila = Object.entries(roteiros).flatMap(([n, f]) => [[n, 'web', web, f], [n, 'original', originais[n], f]]);
+const fila = Object.entries(roteiros).flatMap(([n, f]) => [[n, 'web', web, f], [n, 'original', original, f]]);
 fila.push(['celular', 'web', web, async (p, foto) => {
   await foto('abertura');
   const lateral = p.getByTestId('stExpandSidebarButton');
@@ -130,10 +156,10 @@ fila.push(['celular', 'web', web, async (p, foto) => {
   await carrega(p, 'simplifiedProduction/simplifiedProduction.mr3');
   return roda(p);
 }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]);
-await Promise.all([0, 1, 2].map(async () => { while (fila.length) await executa(...fila.shift()); }));
+await Promise.all(fila.filter(([n]) => n === qual).map((x) => executa(...x)));
 
 // retomar: o .json do zip, enviado numa sessão nova, tem de dar o mesmo resultado
-if (existsSync(`${saida}/novo-web.zip`)) {
+if (qual === 'novo' && existsSync(`${saida}/novo-web.zip`)) {
   mkdirSync(`${saida}/retoma`, { recursive: true });
   execFileSync('unzip', ['-qo', `${saida}/novo-web.zip`, '-d', `${saida}/retoma`]);
   await executa('retomar', 'web', web, async (p) => {

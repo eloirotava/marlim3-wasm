@@ -26,6 +26,7 @@ troca("process = subprocess.Popen(", "process = motor_wasm.Popen(")
 troca('for line in iter(process.stdout.readline, ""):', "async for line in process:")
 troca("                process.wait()\n", "")
 troca("os.kill(", "motor_wasm.kill(", 2)
+troca("st.data_editor(", "motor_wasm.data_editor(", 18)
 i = app.index('        if st.button("📂 Open folder", use_container_width=True):')
 fim = '_sp.Popen(["xdg-open", work_dir])\n'
 j = app.index(fim, i) + len(fim)

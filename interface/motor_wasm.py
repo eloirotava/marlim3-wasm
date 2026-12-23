@@ -83,3 +83,26 @@ def zip_pasta(pasta):
                 z.write(n, os.path.relpath(n, pasta))
         _zip.update(chave=chave, dados=b.getvalue())
     return _zip["dados"]
+
+
+_tabelas = {}
+
+
+def data_editor(df, **kw):
+    """st.data_editor sem perder digitação.
+
+    A interface devolve cada edição para a tabela de origem; o Streamlit entende que é outra
+    tabela e joga fora a edição seguinte. Aqui a origem só muda se os dados mudarem por fora.
+    """
+    import streamlit as st
+
+    valores = lambda t: {str(c): t[c].dropna().tolist() for c in t.columns}
+    if "column_config" not in kw:  # séries numéricas: coluna vazia continua sendo de números
+        df = df.astype({c: float for c in df.columns if df[c].isna().all()})
+    chave = kw["key"]
+    guardada = _tabelas.get(chave)
+    if guardada and chave in st.session_state and valores(df) == guardada[1]:
+        df = guardada[0]
+    saida = st.data_editor(df, **kw)
+    _tabelas[chave] = (df, valores(saida))
+    return saida
