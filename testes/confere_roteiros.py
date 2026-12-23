@@ -56,7 +56,7 @@ for nome, ref in [(qual, None)] + ([("retomar", "novo")] if qual == "novo" else 
     erro = re.findall(r'"log": "FALHA".*?"causa": "([^"]*)"', texto, re.S)
     if nome == "injetor":  # a interface 3.10.3 troca INJ por MULTIFASICO ao abrir o modelo
         dm = [x for x in dm if not x.startswith(".system")]
-        perfil = com_nativo[0] >= 4
+        perfil = com_nativo[0] >= 3  # perfil, resumo e log de eventos: é tudo o que o injetor grava
     else:
         perfil = ta == tb
     ok = not erro and ta == "completou" and perfil and modelos and not dm and not any(m or s for _, m, s in exige)
