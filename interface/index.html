@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marlim3</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.8.1/build/stlite.css">
+<style>
+html,body{margin:0;height:100%}body{display:flex;flex-direction:column}
+#aviso{font:12px/1.4 system-ui,sans-serif;padding:3px 12px;background:#263238;color:#eceff1}#aviso a{color:#8fd8ea}
+#raiz{flex:1;position:relative;overflow:hidden}
+</style>
+<div id="aviso">Interface e simulador <a href="https://github.com/petrobras/marlim3">Marlim3</a> 3.10.3, da Petrobras, rodando inteiros neste navegador. <a href="https://github.com/eloirotava/marlim3-wasm">Adaptação não oficial</a>. Baixe a pasta antes de fechar: nada fica salvo.</div>
+<div id="raiz"></div>
+<script type="module">
+import { mount } from 'https://cdn.jsdelivr.net/npm/@stlite/browser@1.8.1/build/stlite.js';
+const url = (f) => new URL(f, location.href).href;
+mount({
+  entrypoint: 'tools/gui/app.py',
+  requirements: ['plotly==6.7.0', 'matplotlib', 'seaborn', 'networkx'],
+  archives: [{ url: url('marlim3-interface.zip'), format: 'zip', options: {} }],
+  files: { 'tools/gui/app.py': { url: url('app.py') }, 'motor_url.txt': url('worker.js') },
+  streamlitConfig: { 'client.toolbarMode': 'viewer' },
+}, document.getElementById('raiz'));
+addEventListener('beforeunload', (e) => e.preventDefault());
+</script>
+</html>

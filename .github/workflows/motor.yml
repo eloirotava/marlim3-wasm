@@ -2,7 +2,7 @@ name: motor
 on:
   push:
     branches: [main]
-    paths: [upstream.txt, adaptar.py, compilar.sh, gera_cabecalhos.py, 'compat/**', 'testes/**', 'web/**', .github/workflows/motor.yml]
+    paths: [upstream.txt, adaptar.py, compilar.sh, gera_cabecalhos.py, 'compat/**', 'testes/**', 'interface/**', .github/workflows/motor.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -101,28 +101,30 @@ jobs:
         if: always()
         with: {name: saida, path: saida, retention-days: 7, if-no-files-found: ignore}
 
-  pagina:
-    needs: wasm
+  interface:
+    needs: [nativo, wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {name: wasm, path: site}
       - uses: actions/setup-node@v4
         with: {node-version: 24}
       - name: Montar o site
         run: |
           git init -q marlim3 && cd marlim3
           git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
-          cd .. && python3 testes/prepara.py 7200 >/dev/null
-          cp web/* LICENSE site/ && python3 testes/exemplos.py site && du -sh site
+          cd .. && mv wasm site && python3 interface/montar.py marlim3 site
       - uses: actions/upload-artifact@v4
         with: {name: site, path: site, retention-days: 30}
-      - name: Simular no Chrome
+      - name: Usar no Chrome
         run: |
           (cd testes && npm install --silent)
-          node testes/pagina.mjs site fotos
+          node testes/interface.mjs site fotos
+      - name: Comparar com o nativo
+        run: |
+          chmod +x nativo/Marlim3
+          python3 testes/confere_interface.py nativo/Marlim3 fotos/permanente.zip
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: fotos, path: fotos, retention-days: 7, if-no-files-found: ignore}
