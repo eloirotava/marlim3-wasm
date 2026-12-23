@@ -1,14 +1,14 @@
 // Usa a interface no Chrome como uma pessoa usaria.  uso: node interface.mjs SITE FOTOS
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
-import { servir } from './servidor.mjs';
+import { senha, servir } from './servidor.mjs';
 const [site, fotos] = process.argv.slice(2);
 mkdirSync(fotos, { recursive: true });
 const servidor = servir(site, 8126), nav = await chromium.launch({ channel: 'chrome' });
 let ruins = 0;
 const seg = (t) => ((Date.now() - t) / 1000).toFixed(1) + ' s';
 async function tarefa(nome, f, url = 'http://localhost:8126/') {
-  const p = await (await nav.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })).newPage();
+  const p = await (await nav.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true, httpCredentials: { ...senha, origin: 'http://localhost:8126' } })).newPage();
   const vistos = new Map();
   const diz = (t) => { const n = (vistos.get(t) ?? 0) + 1; vistos.set(t, n); if (n < 3 && !t.includes('use_container_width')) console.log(`  [${nome}]`, t.slice(0, 1500)); };
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) || /Error|Traceback/.test(m.text())) diz(`${m.type()}: ${m.text()}`); });
