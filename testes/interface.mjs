@@ -7,7 +7,7 @@ mkdirSync(fotos, { recursive: true });
 const servidor = servir(site, 8126), nav = await chromium.launch({ channel: 'chrome' });
 let ruins = 0;
 const seg = (t) => ((Date.now() - t) / 1000).toFixed(1) + ' s';
-async function tarefa(nome, f) {
+async function tarefa(nome, f, url = 'http://localhost:8126/') {
   const p = await (await nav.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })).newPage();
   const vistos = new Map();
   const diz = (t) => { const n = (vistos.get(t) ?? 0) + 1; vistos.set(t, n); if (n < 3 && !t.includes('use_container_width')) console.log(`  [${nome}]`, t.slice(0, 1500)); };
@@ -16,7 +16,7 @@ async function tarefa(nome, f) {
   const foto = (n) => p.screenshot({ path: `${fotos}/${nome}-${n}.png` });
   try {
     let t = Date.now();
-    await p.goto('http://localhost:8126/');
+    await p.goto(url);
     await p.getByRole('button', { name: '▶ Run' }).waitFor({ timeout: 150000 });
     console.log(nome, 'interface aberta em', seg(t));
     await f(p, foto);
@@ -40,25 +40,38 @@ async function roda(p, nome, prazo) {
   if (!await p.getByText('Simulation completed!').count()) throw new Error('não simulou: ' + (await p.locator('[data-testid="stSidebar"]').innerText()).slice(-900));
   console.log(nome, 'simulou em', seg(t));
 }
+// muda a pressão do separador de 10 para 15 na tabela da tela
+async function mudaPressao(p, foto) {
+  await p.getByRole('tab', { name: /Boundary Conditions/ }).click();
+  const tabela = p.getByTestId('stDataFrame').filter({ visible: true }).first();
+  await tabela.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(2000);
+  const c = await tabela.locator('canvas').first().boundingBox();
+  await p.mouse.dblclick(c.x + c.width * 0.75, c.y + 52, { delay: 50 });
+  await p.waitForTimeout(500);
+  await p.keyboard.press('Control+A');
+  await p.keyboard.type('15', { delay: 100 });
+  await foto('digitando');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(3000);
+  await foto('separador');
+}
 const baixa = async (p, nome) => {
   const [d] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.getByRole('button', { name: /Download folder/ }).click()]);
   await d.saveAs(`${fotos}/${nome}.zip`);
 };
 await Promise.all([
+  // a interface original, em Streamlit comum e com o executável nativo, para comparar
+  ...(process.argv[4] ? [tarefa('original', async (p, foto) => {
+    await carrega(p, 'simplifiedProduction/simplifiedProduction.mr3');
+    await mudaPressao(p, foto);
+    await roda(p, 'original', 60000);
+  }, process.argv[4])] : []),
   tarefa('permanente', async (p, foto) => {
     await foto('inicio');
     await carrega(p, 'simplifiedProduction/simplifiedProduction.mr3');
     await foto('modelo');
-    // muda a pressão do separador de 10 para 15 na tabela da tela
-    await p.getByRole('tab', { name: /Boundary Conditions/ }).click();
-    const tabela = p.getByTestId('stDataFrame').filter({ visible: true }).first();
-    await tabela.scrollIntoViewIfNeeded();
-    await p.waitForTimeout(1500);
-    const c = await tabela.boundingBox();
-    await p.mouse.click(c.x + c.width * 0.75, c.y + 52);
-    await p.keyboard.type('15'); await p.keyboard.press('Enter');
-    await p.waitForTimeout(3000);
-    await foto('separador');
+    await mudaPressao(p, foto);
     await roda(p, 'permanente', 60000);
     await p.waitForTimeout(3000);
     await baixa(p, 'permanente');

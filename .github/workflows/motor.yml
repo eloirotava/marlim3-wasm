@@ -120,7 +120,11 @@ jobs:
       - name: Usar no Chrome
         run: |
           (cd testes && npm install --silent)
-          node testes/interface.mjs site fotos
+          python3 -m venv v && v/bin/pip install -q streamlit==1.57.0 plotly==6.7.0 matplotlib seaborn networkx
+          chmod +x nativo/Marlim3
+          MARLIM3_EXEC=$PWD/nativo/Marlim3 MARLIM3_SKIP_EXECUTABLE_RESOLUTION=1 v/bin/streamlit run marlim3/tools/gui/app.py --server.port 8501 --server.headless true >original.log 2>&1 &
+          for i in $(seq 40); do curl -sf localhost:8501/_stcore/health && break; sleep 1; done
+          node testes/interface.mjs site fotos http://localhost:8501/
       - name: Comparar com o nativo
         run: |
           chmod +x nativo/Marlim3

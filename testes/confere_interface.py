@@ -12,9 +12,12 @@ for p in (web, ref):
 zipfile.ZipFile(pacote).extractall(web)
 modelo = next(p for p in web.glob("*.json"))
 import json
-pressao = json.loads(modelo.read_text(encoding="utf-8"))["separator"]["pressure"]
-if pressao != [15]:
-    sys.exit(f"a pressão mudada na tela não chegou ao modelo: {pressao}")
+import tempfile
+le = lambda p: json.loads(p.read_text(encoding="utf-8"))["separator"]["pressure"]
+original = pathlib.Path(tempfile.gettempdir()) / "marlim3_gui_workdir" / modelo.name
+print("pressão depois de digitar 15: no navegador", le(modelo), "| na interface original", le(original))
+if le(modelo) != [15]:
+    sys.exit("a pressão mudada na tela não chegou ao modelo")
 for p in web.iterdir():
     if p.is_file():
         shutil.copy(p, ref)

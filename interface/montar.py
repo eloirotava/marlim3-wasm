@@ -29,10 +29,14 @@ troca("os.kill(", "motor_wasm.kill(", 2)
 i = app.index('        if st.button("📂 Open folder", use_container_width=True):')
 fim = '_sp.Popen(["xdg-open", work_dir])\n'
 j = app.index(fim, i) + len(fim)
-app = app[:i] + '''        st.download_button("📂 Download folder", motor_wasm.zip_pasta(work_dir),
-                           file_name="marlim3.zip", mime="application/zip",
-                           use_container_width=True)
-''' + app[j:]
+app = app[:i] + "        _pasta = st.empty()\n" + app[j:]
+# o botão só é preenchido depois da simulação, para levar os resultados dela
+linha = "# " + "─" * 77 + "\n"
+troca(linha + "# HELPER FUNCTIONS\n", '''_pasta.download_button("📂 Download folder", motor_wasm.zip_pasta(work_dir),
+                       file_name="marlim3.zip", mime="application/zip",
+                       use_container_width=True)
+
+''' + linha + "# HELPER FUNCTIONS\n")
 compile(app, "app.py", "exec", flags=0x2000)  # PyCF_ALLOW_TOP_LEVEL_AWAIT
 
 site.mkdir(parents=True, exist_ok=True)
