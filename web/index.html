@@ -12,7 +12,7 @@ h1{font-size:20px;margin:0 0 2px}p{margin:4px 0 12px;color:var(--fraco)}
 .barra{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
 label{display:flex;flex-direction:column;font-size:13px;color:var(--fraco);gap:3px}
 select,input,button,textarea{font:inherit;color:inherit;background:var(--fundo);border:1px solid var(--linha);border-radius:6px;padding:7px 10px}
-input[type=number]{width:120px}button{cursor:pointer}#simular{background:var(--cor);color:var(--fundo);border-color:var(--cor);font-weight:600}
+label,select,input{max-width:100%}input[type=number]{width:120px}button{cursor:pointer}#simular{background:var(--cor);color:var(--fundo);border-color:var(--cor);font-weight:600}
 button:disabled{opacity:.5}textarea{width:100%;height:320px;font:12px/1.4 ui-monospace,monospace}
 progress{width:100%;height:8px}#estado{min-height:22px}
 #graficos{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px;margin-top:10px}
@@ -102,7 +102,7 @@ $('simular').onclick = () => {
     if (r.codigo !== 0 || !nomes.length) $('estado').textContent = `A simulação terminou com erro (${r.erro ?? r.codigo}). Veja as mensagens do simulador.`;
     else {
       antes = atual; atual = r.saida;
-      $('estado').textContent = `Pronto em ${num(r.segundos)} s.`;
+      $('estado').textContent = `Pronto em ${r.segundos.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s.`;
       lista(nomes);
     }
     window.terminou = { codigo: r.codigo, segundos: r.segundos, resultados: nomes.length };
@@ -133,11 +133,14 @@ function desenha() {
   const f = $('arquivo').value, t = tabela(atual[f]), v = antes?.[f] ? tabela(antes[f]) : null;
   const ix = f.startsWith('TEND') ? Math.max(0, t.cab.findIndex((c) => /^Tempo/.test(c))) : 0;
   $('graficos').replaceChildren();
+  const vistos = new Set(), un = f.startsWith('TEND') ? 's' : 'm';
   t.cab.forEach((nome, j) => {
     if (j === ix || /^(Tempo|Comprimento|comprimento|id do duto|Indicador de arranjo)/.test(nome)) return;
     const pega = (x) => x ? x.linhas.map((l) => [l[ix], l[j]]).filter((p) => p.every(Number.isFinite)) : [];
     const a = pega(t), jv = v ? v.cab.indexOf(nome) : -1, b = jv === j ? pega(v) : [], tudo = a.concat(b);
-    if (a.length < 2) return;
+    const titulo = nome.replace(/ [CF]$/, '');
+    if (a.length < 2 || vistos.has(titulo)) return;
+    vistos.add(titulo);
     let [y0, y1] = [Infinity, -Infinity], [x0, x1] = [Infinity, -Infinity];
     for (const [x, y] of tudo) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     if (y1 - y0 <= 1e-9 * Math.max(1, Math.abs(y1)) || x1 <= x0) return;
@@ -146,14 +149,14 @@ function desenha() {
     const fig = document.createElement('figure');
     fig.innerHTML = `<figcaption><span></span></figcaption><svg viewBox="0 0 ${W} ${H}" role="img">` +
       passos(y0, y1).map((y) => `<path class="g" d="M${L} ${Y(y)}H${W - 8}"/><text x="${L - 5}" y="${Y(y) + 4}" text-anchor="end">${num(y)}</text>`).join('') +
-      passos(x0, x1).map((x) => `<text x="${X(x)}" y="${H - 7}" text-anchor="middle">${num(x)}</text>`).join('') +
+      `<text x="${W - 2}" y="${H - 7}" text-anchor="end">${un}</text>` + passos(x0, x1).filter((x) => X(x) < W - 30).map((x) => `<text x="${X(x)}" y="${H - 7}" text-anchor="middle">${num(x)}</text>`).join('') +
       `<path class="b" d="${risco(b)}"/><path class="a" d="${risco(a)}"/></svg>`;
-    const leg = fig.firstChild, val = leg.firstChild, svg = fig.lastChild, titulo = nome.replace(/ [CF]$/, '');
+    const leg = fig.firstChild, val = leg.firstChild, svg = fig.lastChild;
     leg.prepend(titulo); svg.setAttribute('aria-label', titulo);
     svg.onpointermove = (e) => {
       const r = svg.getBoundingClientRect(), x = x0 + ((e.clientX - r.left) / r.width * W - L) / (W - L - 8) * (x1 - x0);
       const p = a.reduce((m, q) => (Math.abs(q[0] - x) < Math.abs(m[0] - x) ? q : m));
-      val.textContent = `${num(p[1])} em ${num(p[0])} ${f.startsWith('TEND') ? 's' : 'm'}`;
+      val.textContent = `${num(p[1])} em ${num(p[0])} ${un}`;
     };
     svg.onpointerleave = () => { val.textContent = ''; };
     $('graficos').append(fig);

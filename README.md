@@ -3,7 +3,11 @@
 O [Marlim3](https://github.com/petrobras/marlim3), simulador 1D de escoamento multifásico da
 Petrobras (Apache 2.0), compilado para WebAssembly, para rodar no navegador sem instalar nada.
 
-Em construção. Este repositório não é do projeto Marlim3 nem é mantido pela Petrobras.
+Os 8 exemplos do Marlim3 3.10.3 (transiente limitado a 2 h simuladas) dão o mesmo resultado que o
+executável nativo: a maior diferença relativa é da ordem de 1e-8. Nos casos longos o tempo é cerca de
+1,2 vez o do nativo, com um núcleo. São 5,4 MB (1,2 MB com gzip). Redes e poço injetor ainda não foram testados.
+
+Este repositório não é do projeto Marlim3 nem é mantido pela Petrobras.
 
 - `upstream.txt`: commit do Marlim3 usado (v3.10.3). O código é baixado na compilação.
 - `adaptar.py`: os poucos ajustes de declaração que o flang e o clang exigem; nenhum muda a conta.
