@@ -104,7 +104,7 @@ jobs:
   interface:
     needs: [nativo, wasm]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -129,6 +129,17 @@ jobs:
         run: |
           chmod +x nativo/Marlim3
           python3 testes/confere_interface.py nativo/Marlim3 fotos/permanente.zip
+      - name: Roteiros nas duas interfaces
+        run: |
+          porta=8510; pares=
+          for r in novo transiente injetor upload; do
+            mkdir -p "$PWD/originais/$r"
+            TMPDIR="$PWD/originais/$r" MARLIM3_EXEC=$PWD/nativo/Marlim3 MARLIM3_SKIP_EXECUTABLE_RESOLUTION=1 v/bin/streamlit run marlim3/tools/gui/app.py --server.port $porta --server.headless true >/dev/null 2>&1 &
+            pares="$pares $r=http://localhost:$porta/"; porta=$((porta+1))
+          done
+          sleep 8
+          node testes/roteiros.mjs site fotos/roteiros $pares || falhou=1
+          python3 testes/confere_roteiros.py fotos/roteiros originais && [ -z "$falhou" ]
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: fotos, path: fotos, retention-days: 7, if-no-files-found: ignore}
