@@ -21,6 +21,9 @@ mount({
   files: { 'tools/gui/app.py': { url: url('app.py') }, 'motor_url.txt': url('worker.js') },
   streamlitConfig: { 'client.toolbarMode': 'viewer' },
 }, document.getElementById('raiz'));
+// O editor das tabelas só seria baixado no primeiro clique, e o que se digitasse até lá se perderia.
+for (const f of ['data-grid-overlay-editor-BylJk6rz-BvRHWNvi', 'number-overlay-editor-CQ3u-ilh-BGbttBIy'])
+  import(`https://cdn.jsdelivr.net/npm/@stlite/browser@1.8.1/build/${f}.js`);
 addEventListener('beforeunload', (e) => e.preventDefault());
 </script>
 </html>
