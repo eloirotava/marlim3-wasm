@@ -28,6 +28,6 @@ ninja -f $B/build.ninja -k 0 || falhou=1
 
 em++ -O2 -fwasm-exceptions $B/obj/*.o "$FLANG_WASM/wasm/lib/libflang_rt.runtime.a" -o $B/site/marlim3.mjs \
   -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,worker,node -sINVOKE_RUN=0 -sEXIT_RUNTIME=1 \
-  -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=16MB \
+  -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=16MB \
   -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=callMain,FS
 ls -la $B/site; gzip -9kc $B/site/marlim3.wasm | wc -c
