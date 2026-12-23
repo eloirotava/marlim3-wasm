@@ -11,7 +11,7 @@ falhou=0
 for m in Constants DebugFacilities Newton PvtSimWAXFileImport PvtSimCTMFileImport VLECalculations \
          BlackOilModels PhaseProperties Obsoletes FlashExtras BlackOilFromCompositional \
          MarlimComposicional ViscosityCalculationModule; do
-  "$FLANG_WASM/build/bin/flang" -O2 -ffp-contract=off -J$B/mod -I$B/mod -c $S/fortran/$m.f90 -o $B/obj/$m.f.o || falhou=1
+  "$FLANG_WASM/build/bin/flang" -O2 -w -ffp-contract=off -J$B/mod -I$B/mod -c $S/fortran/$m.f90 -o $B/obj/$m.f.o || falhou=1
 done
 echo "Fortran: $(ls $B/obj/*.f.o | wc -l) módulos"
 

@@ -6,7 +6,7 @@ Petrobras (Apache 2.0), compilado para WebAssembly, para rodar no navegador sem 
 Em construção. Este repositório não é do projeto Marlim3 nem é mantido pela Petrobras.
 
 - `upstream.txt`: commit do Marlim3 usado (v3.10.3). O código é baixado na compilação.
-- `adaptar.py`: os poucos ajustes de declaração que o flang exige; nenhum muda a conta.
+- `adaptar.py`: os poucos ajustes de declaração que o flang e o clang exigem; nenhum muda a conta.
 - `compilar.sh`: compila o Fortran (flang) e o C++ (Emscripten) para um módulo só, com um núcleo.
 - `compat/`: substituto do `omp.h`.
 - `testes/`: roda os exemplos do Marlim3 no executável nativo e no wasm e compara os resultados.
