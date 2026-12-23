@@ -10,7 +10,7 @@ const seg = (t) => ((Date.now() - t) / 1000).toFixed(1) + ' s';
 async function tarefa(nome, f) {
   const p = await (await nav.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })).newPage();
   const vistos = new Map();
-  const diz = (t) => { const n = (vistos.get(t) ?? 0) + 1; vistos.set(t, n); if (n < 3) console.log(`  [${nome}]`, t.slice(0, 1500)); };
+  const diz = (t) => { const n = (vistos.get(t) ?? 0) + 1; vistos.set(t, n); if (n < 3 && !t.includes('use_container_width')) console.log(`  [${nome}]`, t.slice(0, 1500)); };
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) || /Error|Traceback/.test(m.text())) diz(`${m.type()}: ${m.text()}`); });
   p.on('pageerror', (e) => diz('erro: ' + e.message));
   const foto = (n) => p.screenshot({ path: `${fotos}/${nome}-${n}.png` });
@@ -28,7 +28,8 @@ async function tarefa(nome, f) {
 }
 async function carrega(p, demo) {
   await p.getByLabel(/Load a demo/).click();
-  await p.getByRole('option', { name: demo }).click();
+  await p.keyboard.type(demo); // a lista só cria os itens visíveis
+  await p.getByRole('option', { name: demo }).first().click();
   await p.getByRole('button', { name: 'Load Demo' }).click();
   await p.getByText(/file\(s\):/).waitFor({ timeout: 30000 });
 }
@@ -48,6 +49,16 @@ await Promise.all([
     await foto('inicio');
     await carrega(p, 'simplifiedProduction/simplifiedProduction.mr3');
     await foto('modelo');
+    // muda a pressão do separador de 10 para 15 na tabela da tela
+    await p.getByRole('tab', { name: /Boundary Conditions/ }).click();
+    const tabela = p.getByTestId('stDataFrame').filter({ visible: true }).first();
+    await tabela.scrollIntoViewIfNeeded();
+    await p.waitForTimeout(1500);
+    const c = await tabela.boundingBox();
+    await p.mouse.click(c.x + c.width * 0.75, c.y + 52);
+    await p.keyboard.type('15'); await p.keyboard.press('Enter');
+    await p.waitForTimeout(3000);
+    await foto('separador');
     await roda(p, 'permanente', 60000);
     await p.waitForTimeout(3000);
     await baixa(p, 'permanente');
@@ -64,7 +75,8 @@ await Promise.all([
   tarefa('transiente', async (p, foto) => {
     await carrega(p, 'MultiESP/MultiESP.mr3');
     await p.getByRole('button', { name: '▶ Run' }).click();
-    await p.getByText(/% da simulacao/).first().waitFor({ timeout: 90000 });
+    await p.getByText(/Running simulation/).waitFor({ timeout: 30000 });
+    await p.waitForFunction(() => /\n\d+\s+\d[\d.]* [\d.]+ /.test(document.querySelector('[data-testid="stSidebar"]').innerText), null, { timeout: 60000 });
     await foto('andando');
     await p.getByRole('button', { name: '⏹ Stop' }).click();
     await p.getByText('Simulation stopped.').waitFor({ timeout: 20000 });

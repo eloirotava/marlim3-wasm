@@ -11,6 +11,10 @@ for p in (web, ref):
     p.mkdir(parents=True)
 zipfile.ZipFile(pacote).extractall(web)
 modelo = next(p for p in web.glob("*.json"))
+import json
+pressao = json.loads(modelo.read_text(encoding="utf-8"))["separator"]["pressure"]
+if pressao != [15]:
+    sys.exit(f"a pressão mudada na tela não chegou ao modelo: {pressao}")
 for p in web.iterdir():
     if p.is_file():
         shutil.copy(p, ref)
