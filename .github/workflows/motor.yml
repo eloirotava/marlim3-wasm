@@ -125,11 +125,8 @@ jobs:
         run: |
           git init -q marlim3 && cd marlim3
           git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
-          cd .. && chmod +x nativo/Marlim3
-          python3 testes/prepara.py 1e9
-          ls -d casos/*/ | grep -v '/${{ matrix.caso }}/' | xargs rm -r && ls casos | grep .
-          set -o pipefail
-          PRAZO=2400 python3 testes/compara.py nativo/Marlim3 wasm/marlim3.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          cd .. && chmod +x nativo*/Marlim3 && mkdir ctl && python3 testes/prepara.py 1e9 >/dev/null
+          python3 testes/controle.py ${{ matrix.caso }}
 
   interface:
     needs: [nativo, wasm]
