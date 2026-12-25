@@ -19,6 +19,13 @@ Este repositório não é do projeto Marlim3 nem é mantido pela Petrobras.
   Defeitos da interface 3.10.3 corrigidos aqui: as tabelas perdiam parte das edições seguidas; o Run não chamava o
   modo `INJETOR`; "Load Demo" era desfeito quando já havia um modelo na pasta; e uma recusa do simulador aparecia
   como "Simulation completed!".
+- `corrigir.py`: defeitos do simulador 3.10.3 corrigidos aqui. O poço injetor de água caía; a linha de gás sem
+  isolamento terminava em "temperatura NaN"; a injeção com pressão de fundo definida não convergia; e a curva CV da
+  ICV era lida com o tamanho da curva de outra válvula.
+- `testes/extras.py`: casos que os exemplos não cobrem (gas lift, BCS, válvula, pig, ICV, duas zonas, os seis
+  contornos de injeção, CO2 e composicional), comparados com o nativo corrigido.
+- Limites da interface: não há campos para ICV (entra pelo arquivo do modelo) nem para redes. No simulador, a válvula
+  genérica só atua no transiente; no permanente, use o choke de superfície.
 - `testes/roteiros.mjs`: os mesmos cliques na interface do navegador e na original, com o modelo e os
   resultados comparados (poço do zero, transiente, upload, tabelas).
 - `testes/`: roda os exemplos do Marlim3 no executável nativo e no wasm e compara os resultados.

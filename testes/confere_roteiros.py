@@ -54,7 +54,7 @@ for nome, ref in [(qual, None)] + ([("retomar", "novo")] if qual == "novo" else 
     zipfile.ZipFile(z).extractall(web)
     orig = original / "marlim3_gui_workdir"
     ta, tb = ((saida / f"{n}.txt").read_text() if (saida / f"{n}.txt").exists() else "?" for n in (f"{nome}-web", f"{ref or nome}-original"))
-    modelos = [p.name for p in web.glob("*.json") if (orig / p.name).exists()] if qual not in ESPERA else ["sim_gui.json"]
+    modelos = [p.name for p in web.glob("*.json") if (orig / p.name).exists()] if qual not in ESPERA else [p.name for p in web.glob("*.json")]
     dm = falta(ESPERA[qual], json.loads((web / modelos[0]).read_text("utf-8"))) if qual in ESPERA else [x for m in modelos for x in difere(json.loads((web / m).read_text("utf-8")), json.loads((orig / m).read_text("utf-8")))]
     # mesmo modelo no executável nativo
     ref_nat = saida / f"{nome}-nativo"

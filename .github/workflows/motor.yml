@@ -115,7 +115,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: {caso: [MultiESP, extended-ESP-pumpEfic, extended-shutdown-combined-ESP-CGL-PIG-complete, 2zones-2GLVs-2-Check-correcThermProf]}
+      matrix: {caso: [MultiBCS, BCS-longo-eficMotor, parada-longo-Combinado-BCS-GLC-PIG-completo, 2zonas-2VGLs-2-Check-correcPerfTerm]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
