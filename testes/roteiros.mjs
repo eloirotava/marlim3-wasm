@@ -16,22 +16,24 @@ const calma = async (p) => {
   await p.waitForTimeout(300);
 };
 const vis = (l) => l.filter({ visible: true });
+const onde = async (p) => { const d = p.getByRole('dialog'); return await d.count() ? d.last() : p; }; // com formulário aberto, só ele
 const botao = async (p, nome, i = 0) => { await vis(p.getByRole('button', { name: nome })).nth(i).click(); await calma(p); };
 const aba = async (p, nome) => { await vis(p.getByRole('tab', { name: nome })).first().click(); await calma(p); };
 const campo = async (p, rotulo, valor) => {
-  const c = vis(p.getByLabel(rotulo, { exact: true })).first();
+  const c = vis((await onde(p)).getByLabel(rotulo, { exact: true })).first();
   await c.fill(String(valor)); await c.press('Tab'); await calma(p);
 };
 const escolhe = async (p, rotulo, opcao) => {
-  await vis(p.getByRole('combobox', { name: rotulo })).first().click();
+  await vis((await onde(p)).getByRole('combobox', { name: rotulo })).first().click();
   await p.keyboard.type(opcao);
   await p.getByRole('option', { name: opcao }).first().waitFor({ timeout: 10000 });
   await p.keyboard.press('Enter');
   await calma(p);
 };
 const abre = async (p, nome) => { await vis(p.locator('summary')).filter({ hasText: nome }).first().click(); await calma(p); };
-const celula = async (p, x, linha, valor) => {
-  const t = vis(p.getByTestId('stDataFrame')).first();
+const marca = async (p, rotulo) => { await vis((await onde(p)).getByText(rotulo, { exact: true })).first().click(); await calma(p); };
+const celula = async (p, x, linha, valor, qual = 0) => {
+  const t = vis((await onde(p)).getByTestId('stDataFrame')).nth(qual);
   await t.scrollIntoViewIfNeeded();
   await p.waitForTimeout(1000);
   const c = await t.locator('canvas').first().boundingBox();
@@ -44,6 +46,14 @@ const celula = async (p, x, linha, valor) => {
 };
 const tabela = (p) => vis(p.getByTestId('stDataFrame')).first().locator('canvas table').first().evaluate((t) =>
   [...t.querySelectorAll('tbody tr')].map((l) => [...l.querySelectorAll('td')].map((c) => c.textContent).join('|')).join(' / ')).catch(() => '?');
+const preenche = async (p, colunas, linhas, qual = 0) => { // tabela inteira, uma célula por vez
+  for (const [i, l] of linhas.entries()) for (const [j, v] of l.entries()) if (v !== null) await celula(p, (j + 0.55) / colunas, i, v, qual);
+};
+const envia = async (p, ...arqs) => {
+  await p.locator('input[type=file]').first().setInputFiles(arqs.map((a) => 'testes/' + a));
+  await p.getByText(/file\(s\):/).waitFor({ timeout: 30000 }); await calma(p);
+};
+const transiente = async (p, fim) => { await aba(p, /Time/); await marca(p, 'Transient simulation'); await campo(p, 'Final time [s]', fim); };
 const carrega = async (p, demo) => {
   await escolhe(p, /Load a demo/, demo);
   // com um modelo recém-gravado na pasta, a interface o abre e descarta a escolha: escolhe de novo
@@ -145,6 +155,79 @@ const roteiros = {
     return roda(p, 200000);
   },
 };
+// acessórios montados pela tela sobre testes/tela/poco.json, que só tem poço, linha, riser, IPR e separador
+const soWeb = {
+  async gaslift(p, foto) {
+    await envia(p, 'tela/poco.json');
+    await aba(p, /Cross Sections/); await botao(p, /Add Cross Section/); await botao(p, '✏️', 1);
+    await campo(p, 'D internal [m]', 0.06); await botao(p, 'Done');
+    await aba(p, /Pipes/); await marca(p, 'Gas service line');
+    await vis(p.locator('label').filter({ hasText: /^Service$/ })).first().click(); await calma(p);
+    for (const [i, [nome, ang, temp]] of [['Riser de gas', -1.5708, '20, 4'], ['Linha de gas', 0, '4, 4'], ['Gas no poco', -1.5708, '4, 80']].entries()) {
+      await botao(p, /Add Pipe/); await botao(p, '✏️', i);
+      await campo(p, 'Label', nome); await campo(p, 'Angle [rad]', ang); await campo(p, 'Cross-section ID', 1);
+      await escolhe(p, /External environment/, '1 - Seawater');
+      await campo(p, 'measuredPosition', '0, 1'); await campo(p, 'External T [°C]', temp); await campo(p, 'External vel [m/s]', '0.5, 0.5');
+      await botao(p, 'Done');
+    }
+    await foto('servico');
+    await aba(p, /Boundary Conditions/); await aba(p, 'Upstream Service Line');
+    await escolhe(p, /BC type/, '1 - Injection flow rate');
+    await preenche(p, 4, [[0, 40, 100000, 150]]); await foto('injecao');
+    await aba(p, /Accessories/); await aba(p, /Valves/); await aba(p, /Gas Lift/);
+    await botao(p, /Add VGL/); await botao(p, '✏️'); await marca(p, 'Col. & annular');
+    await campo(p, 'Prod. position [m]', 225); await campo(p, 'Serv. position [m]', 2775); await campo(p, 'Orifice D [m]', 0.012);
+    await foto('vgl'); await botao(p, 'Done');
+    return roda(p);
+  },
+  async bcs(p, foto) {
+    await envia(p, 'tela/poco.json');
+    await aba(p, /Accessories/); await aba(p, /Pumps/); await botao(p, /Add ESP/); await botao(p, '✏️');
+    await campo(p, 'Position [m]', 225); await campo(p, 'N stages', 60);
+    await preenche(p, 4, [[0, 53, 1.2, 0], [9000, 47, 1.3, 40], [20000, 39, 1.5, 64], [30000, 26, 1.5, 64]], 1);
+    await foto('curva'); await botao(p, 'Done');
+    return roda(p);
+  },
+  async valvula(p, foto) {
+    await envia(p, 'tela/poco.json');
+    await aba(p, /Accessories/); await aba(p, /Valves/); await botao(p, /Add Valve/); await botao(p, '✏️');
+    await campo(p, 'Position [m]', 975); await preenche(p, 2, [[null, null], [200, 1], [260, 0.05]]); await foto('valvula'); await botao(p, 'Done');
+    await transiente(p, 600);
+    return roda(p);
+  },
+  async pig(p, foto) {
+    await envia(p, 'tela/poco.json');
+    await aba(p, /Accessories/); await aba(p, /Pig/); await botao(p, /Add Pig/); await botao(p, '✏️');
+    await campo(p, 'Launcher position [m]', 1025); await campo(p, 'Receiver position [m]', 1975); await campo(p, 'Launch time [s]', 60);
+    await foto('pig'); await botao(p, 'Done');
+    await transiente(p, 1500);
+    return roda(p);
+  },
+  // a interface não tem campos de ICV: editar a IPR não pode apagar os que vieram no arquivo
+  async icv(p, foto) {
+    await envia(p, 'tela/icv.json');
+    await aba(p, /Accessories/); await botao(p, '✏️', 1); await campo(p, 'Label', 'Zona 2'); await foto('ipr'); await botao(p, 'Done');
+    return roda(p);
+  },
+  async injfundo(p, foto) {
+    await envia(p, 'injetor.json');
+    await aba(p, /Boundary Conditions/); await aba(p, 'Injection Well');
+    await escolhe(p, /BC combination/, '2 - Bottom pressure'); await campo(p, 'Bottom pressure [kgf/cm²]', 275); await foto('contorno');
+    return roda(p);
+  },
+  async injco2(p, foto) {
+    await envia(p, 'tela/injco2.json', 'tela/co2.ctm');
+    await aba(p, /Boundary Conditions/); await aba(p, 'Injection Well');
+    await escolhe(p, /Fluid type/, '3 - CO'); await escolhe(p, /PVTSim file/, 'co2.ctm');
+    await escolhe(p, /BC combination/, '1 - Inj. pressure'); await campo(p, 'Inj. pressure [kgf/cm²]', 150); await foto('contorno');
+    return roda(p);
+  },
+  async composicional(p, foto) {
+    await envia(p, 'tela/poco.json', 'tela/oleo.ctm');
+    await marca(p, 'Compositional model'); await escolhe(p, /PVTSim file/, 'oleo.ctm'); await foto('fluido');
+    return roda(p);
+  },
+};
 async function executa(nome, lado, url, f, tela = { viewport: { width: 1440, height: 1100 } }) {
   const p = await (await nav.newContext({ ...tela, acceptDownloads: true, httpCredentials: { ...senha, origin: 'http://localhost:8126' } })).newPage();
   const id = `${nome}-${lado}`, foto = (n) => p.screenshot({ path: `${saida}/${id}-${n}.png` });
@@ -167,6 +250,7 @@ async function executa(nome, lado, url, f, tela = { viewport: { width: 1440, hei
   await p.context().close();
 }
 const fila = Object.entries(roteiros).flatMap(([n, f]) => [[n, 'web', web, f], [n, 'original', original, f]]);
+fila.push(...Object.entries(soWeb).map(([n, f]) => [n, 'web', web, async (p, foto) => { const r = await f(p, foto); await aba(p, /Results/); return r; }]));
 fila.push(['celular', 'web', web, async (p, foto) => {
   await foto('abertura');
   const lateral = p.getByTestId('stExpandSidebarButton');

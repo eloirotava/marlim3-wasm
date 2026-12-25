@@ -120,5 +120,10 @@ def recusa(pasta):
     r = r.get("resultadoSimulacao", r)
     if r.get("status") != "falha":
         return ""
-    motivos = [f"{x.get('propriedade', '')} {x.get('causa', '')}".strip() for x in r.get("logs", []) if x.get("log") not in ("INFO", "AVISO")]
-    return "\n\n".join(motivos) or "simulacao.log"
+    motivos = []
+    for x in r.get("logs", []):
+        if x.get("log") not in ("INFO", "AVISO"):
+            # falha durante o cálculo: o motivo vem no fim da descrição, e os outros campos ficam vazios
+            motivo = f"{x.get('propriedade', '')} {x.get('causa', '')}".strip() or x.get("descricao", "").split(":")[-1].strip()
+            motivos.append(motivo)
+    return "\n\n".join(m for m in motivos if m) or "simulacao.log"

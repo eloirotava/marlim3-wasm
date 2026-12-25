@@ -88,6 +88,34 @@ jobs:
     needs: [nativo, wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: {conjunto: [exemplos, extras]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Rodar e comparar
+        run: |
+          git init -q marlim3 && cd marlim3
+          git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
+          cd .. && chmod +x nativo*/Marlim3
+          if [ ${{ matrix.conjunto }} = extras ]; then python3 testes/extras.py; n=nativo-corrigido; else python3 testes/prepara.py 7200; n=nativo; fi
+          set -o pipefail
+          python3 testes/compara.py $n/Marlim3 wasm/marlim3.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'saida-${{ matrix.conjunto }}', path: saida, retention-days: 7, if-no-files-found: ignore}
+
+  longo:  # transientes de 14 h simuladas, sem cortar o tempo; só quando pedido
+    if: github.event_name == 'workflow_dispatch'
+    needs: [nativo, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: {caso: [MultiESP, extended-ESP-pumpEfic, extended-shutdown-combined-ESP-CGL-PIG-complete, 2zones-2GLVs-2-Check-correcThermProf]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -98,12 +126,10 @@ jobs:
           git init -q marlim3 && cd marlim3
           git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD
           cd .. && chmod +x nativo/Marlim3
-          python3 testes/prepara.py 7200
+          python3 testes/prepara.py 1e9
+          ls -d casos/*/ | grep -v '/${{ matrix.caso }}/' | xargs rm -r && ls casos | grep .
           set -o pipefail
-          python3 testes/compara.py nativo/Marlim3 wasm/marlim3.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: saida, path: saida, retention-days: 7, if-no-files-found: ignore}
+          PRAZO=2400 python3 testes/compara.py nativo/Marlim3 wasm/marlim3.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
   interface:
     needs: [nativo, wasm]
@@ -142,7 +168,7 @@ jobs:
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: {roteiro: [novo, tabela, transiente, injetor, recusa, upload, celular]}
+      matrix: {roteiro: [novo, tabela, transiente, injetor, recusa, upload, celular, gaslift, bcs, valvula, pig, icv, injfundo, injco2, composicional]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -160,7 +186,7 @@ jobs:
           git init -q marlim3
           (cd marlim3 && git fetch -q --depth 1 https://github.com/petrobras/marlim3 "$(cat ../upstream.txt)" && git checkout -q FETCH_HEAD)
           wait
-          mkdir original && chmod +x nativo*/Marlim3
+          mkdir original && chmod +x nativo*/Marlim3 && python3 testes/extras.py >/dev/null
           TMPDIR=$PWD/original MARLIM3_EXEC=$PWD/nativo/Marlim3 MARLIM3_SKIP_EXECUTABLE_RESOLUTION=1 v/bin/streamlit run marlim3/tools/gui/app.py --server.port 8501 --server.headless true >/dev/null 2>&1 &
           for i in $(seq 40); do curl -sf localhost:8501/_stcore/health && break; sleep 1; done
           node testes/roteiros.mjs site fotos ${{ matrix.roteiro }} http://localhost:8501/ || falhou=1
@@ -168,7 +194,7 @@ jobs:
             celular) ;;
             recusa) cat fotos/recusa-web.txt; grep -q '^vazio: falhou.*bom: completou.*incompleto: falhou.* sem resultado velho$' fotos/recusa-web.txt || falhou=1 ;;
             tabela) cat fotos/tabela-web.txt; grep -q '^7 de 7' fotos/tabela-web.txt || falhou=1 ;;
-            injetor) python3 testes/confere_roteiros.py fotos original injetor nativo-corrigido/Marlim3 || falhou=1 ;;
+            injetor|gaslift|bcs|valvula|pig|icv|injfundo|injco2|composicional) python3 testes/confere_roteiros.py fotos original ${{ matrix.roteiro }} nativo-corrigido/Marlim3 || falhou=1 ;;
             *) python3 testes/confere_roteiros.py fotos original ${{ matrix.roteiro }} nativo/Marlim3 || falhou=1 ;;
           esac
           [ -z "$falhou" ]

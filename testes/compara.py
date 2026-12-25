@@ -1,11 +1,11 @@
 """Roda cada caso no executável nativo e no wasm e compara todos os arquivos de resultado."""
-import pathlib, subprocess, sys, time
+import os, pathlib, re, subprocess, sys, time
 
 from arquivos import compara_pastas
 
 nativo, wasm = map(lambda p: str(pathlib.Path(p).resolve()), sys.argv[1:3])
 TOL = 1e-7
-PRAZO = 240
+PRAZO = float(os.environ.get("PRAZO", 240))
 
 
 def roda(cmd, cwd=None, tela=None):
@@ -33,9 +33,13 @@ for caso in sorted(p for p in pathlib.Path("casos").iterdir() if p.is_dir()):
     difs, so_um = compara_pastas(sn, sw)
     texto = [f"{f}: {onde}" for f, (d, onde) in difs.items() if d is None]
     pior = max((d for d, _ in difs.values() if d is not None), default=None)
-    ruim = cn != 0 or cw != 0 or so_um or not difs or texto or pior > TOL
+    log = sw / "simulacao.log"
+    recusa = re.findall(r'"status": "falha"', log.read_text("utf-8", "replace")) if log.exists() else ["sem log"]
+    ruim = recusa or cn != 0 or cw != 0 or so_um or not difs or texto or pior > TOL
     falhas += bool(ruim)
     nota = "; ".join(texto[:2]) or (f"{pior:.1e}" if pior is not None else "sem saída")
+    if recusa:
+        nota += " RECUSADO pelo simulador"
     if cn != 0 or cw != 0:
         nota += f" (códigos {cn}/{cw})"
     print(f"| {caso.name} | {tn:.1f} | {tw:.1f} | {tw / tn:.1f} | {len(difs)}/{len(difs) + len(so_um)} | {nota} |", flush=True)
